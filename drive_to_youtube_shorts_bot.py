@@ -46,6 +46,9 @@ SCHEDULE_FUTURE_ON_YOUTUBE = os.getenv("SCHEDULE_FUTURE", "false").lower() == "t
 DEFAULT_DESCRIPTION_FOOTER = "\n\n#Shorts"
 YOUTUBE_CATEGORY_ID = os.getenv("YOUTUBE_CATEGORY_ID", "22")
 MAX_UPLOADS_PER_RUN = int(os.getenv("MAX_UPLOADS_PER_RUN", "1"))
+# YouTube Data API free quota: 10,000 units/day, each upload costs 1,600
+# units, so at most 6 uploads/day. Hourly runs must respect this cap.
+DAILY_UPLOAD_LIMIT = int(os.getenv("DAILY_UPLOAD_LIMIT", "6"))
 
 SCOPES = [
     "https://www.googleapis.com/auth/drive.readonly",
@@ -326,6 +329,18 @@ def run_bot(dry_run: bool = False) -> None:
 
     parsed_videos.sort(key=lambda v: v.scheduled_at)
 
+    uploaded_today = sum(
+        1
+        for entry in posted_log.values()
+        if str(entry.get("uploaded_at", "")).startswith(now.date().isoformat())
+    )
+    if uploaded_today >= DAILY_UPLOAD_LIMIT:
+        print(
+            f"Daily upload limit reached ({uploaded_today}/{DAILY_UPLOAD_LIMIT}); "
+            "waiting for tomorrow's YouTube quota reset."
+        )
+        return
+
     uploaded_count = 0
     for video in parsed_videos:
         if video.file_id in posted_log:
@@ -379,6 +394,9 @@ def run_bot(dry_run: bool = False) -> None:
         save_posted_log(posted_log)
         uploaded_count += 1
         print(f"DONE -> {video_url}")
+        if uploaded_today + uploaded_count >= DAILY_UPLOAD_LIMIT:
+            print(f"Reached daily limit of {DAILY_UPLOAD_LIMIT} upload(s); remaining due videos will post tomorrow.")
+            break
         if uploaded_count >= MAX_UPLOADS_PER_RUN:
             print(f"Reached limit of {MAX_UPLOADS_PER_RUN} upload(s) this run; remaining due videos will post on the next run.")
             break
