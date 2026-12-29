@@ -1,0 +1,79 @@
+name: Auto-Post YouTube Shorts
+
+on:
+  # Runs every day at 9:00 AM IST (03:30 UTC).
+  # If you use HH-MM times in filenames, change to: "0 * * * *" (every hour)
+  schedule:
+    - cron: "30 3 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Test parsing without uploading to YouTube"
+        required: false
+        default: "false"
+        type: choice
+        options:
+          - "false"
+          - "true"
+
+permissions:
+  contents: write
+
+jobs:
+  post-shorts:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Restore Google OAuth credentials from Secrets
+        env:
+          GOOGLE_CREDENTIALS_JSON: ${{ secrets.GOOGLE_CREDENTIALS_JSON }}
+          GOOGLE_TOKEN_JSON: ${{ secrets.GOOGLE_TOKEN_JSON }}
+        run: |
+          if [ -z "$GOOGLE_CREDENTIALS_JSON" ] || [ -z "$GOOGLE_TOKEN_JSON" ]; then
+            echo "ERROR: Missing GOOGLE_CREDENTIALS_JSON or GOOGLE_TOKEN_JSON secret."
+            exit 1
+          fi
+          printf '%s' "$GOOGLE_CREDENTIALS_JSON" > credentials.json
+          printf '%s' "$GOOGLE_TOKEN_JSON" > token.json
+
+      - name: Run YouTube Shorts bot
+        env:
+          DRIVE_FOLDER_LINK: ${{ secrets.DRIVE_FOLDER_LINK }}
+          BOT_TIMEZONE: "Asia/Kolkata"
+          YOUTUBE_PRIVACY: "public"
+          SCHEDULE_FUTURE: "false"
+        run: |
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            python drive_to_youtube_shorts_bot.py --dry-run
+          else
+            python drive_to_youtube_shorts_bot.py
+          fi
+
+      - name: Clean up secret files
+        if: always()
+        run: rm -f credentials.json token.json
+
+      - name: Save updated posted_log.json
+        if: inputs.dry_run != 'true'
+        run: |
+          if [ -f posted_log.json ] && [ -n "$(git status --porcelain posted_log.json)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add posted_log.json
+            git commit -m "Update posted_log.json [skip ci]"
+            git push
+          else
+            echo "No new uploads to record."
+          fi
