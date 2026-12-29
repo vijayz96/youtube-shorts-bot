@@ -45,6 +45,7 @@ PRIVACY_STATUS = os.getenv("YOUTUBE_PRIVACY", "public")
 SCHEDULE_FUTURE_ON_YOUTUBE = os.getenv("SCHEDULE_FUTURE", "false").lower() == "true"
 DEFAULT_DESCRIPTION_FOOTER = "\n\n#Shorts"
 YOUTUBE_CATEGORY_ID = os.getenv("YOUTUBE_CATEGORY_ID", "22")
+MAX_UPLOADS_PER_RUN = int(os.getenv("MAX_UPLOADS_PER_RUN", "1"))
 
 SCOPES = [
     "https://www.googleapis.com/auth/drive.readonly",
@@ -378,6 +379,9 @@ def run_bot(dry_run: bool = False) -> None:
         save_posted_log(posted_log)
         uploaded_count += 1
         print(f"DONE -> {video_url}")
+        if uploaded_count >= MAX_UPLOADS_PER_RUN:
+            print(f"Reached limit of {MAX_UPLOADS_PER_RUN} upload(s) this run; remaining due videos will post on the next run.")
+            break
 
     print(f"Finished. Uploaded {uploaded_count} video(s).")
 
