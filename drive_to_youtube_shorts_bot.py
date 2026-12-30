@@ -314,6 +314,14 @@ def run_bot(dry_run: bool = False) -> None:
     print(f"[{now.strftime('%Y-%m-%d %H:%M:%S %Z')}] Scanning Drive folder: {folder_id}")
     drive_service, youtube_service = authenticate_google()
 
+    try:
+        channel = youtube_service.channels().list(part="snippet", mine=True).execute()
+        items = channel.get("items", [])
+        if items:
+            print(f"YouTube channel: {items[0]['snippet']['title']} ({items[0]['id']})")
+    except Exception as exc:
+        print(f"Could not read YouTube channel name: {exc}")
+
     drive_files = list_drive_videos(drive_service, folder_id)
     if not drive_files:
         print("No video files found in the Drive folder.")
