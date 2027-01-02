@@ -51,7 +51,7 @@ MAX_UPLOADS_PER_RUN = int(os.getenv("MAX_UPLOADS_PER_RUN", "1"))
 DAILY_UPLOAD_LIMIT = int(os.getenv("DAILY_UPLOAD_LIMIT", "6"))
 
 SCOPES = [
-    "https://www.googleapis.com/auth/drive.readonly",
+    "https://www.googleapis.com/auth/drive"  # full Drive access so uploaded files can be trashed,
     "https://www.googleapis.com/auth/youtube.upload",
 ]
 
@@ -402,6 +402,16 @@ def run_bot(dry_run: bool = False) -> None:
         save_posted_log(posted_log)
         uploaded_count += 1
         print(f"DONE -> {video_url}")
+
+        # Uploaded successfully: move the Drive file to trash so the
+        # folder only ever holds videos still waiting to post.
+        try:
+            drive_service.files().update(
+                fileId=video.file_id, body={"trashed": True}
+            ).execute()
+            print(f"Moved to Drive trash: {video.filename}")
+        except Exception as exc:
+            print(f"WARNING: could not trash Drive file {video.filename}: {exc}")
         if uploaded_today + uploaded_count >= DAILY_UPLOAD_LIMIT:
             print(f"Reached daily limit of {DAILY_UPLOAD_LIMIT} upload(s); remaining due videos will post tomorrow.")
             break
