@@ -51,7 +51,7 @@ MAX_UPLOADS_PER_RUN = int(os.getenv("MAX_UPLOADS_PER_RUN", "1"))
 DAILY_UPLOAD_LIMIT = int(os.getenv("DAILY_UPLOAD_LIMIT", "6"))
 
 SCOPES = [
-    "https://www.googleapis.com/auth/drive.readonly"  # NOTE: changing this scope breaks the existing token; trash step warns until token is regenerated with full Drive access,
+    "https://www.googleapis.com/auth/drive.readonly",  # NOTE: changing this scope breaks the existing token
     "https://www.googleapis.com/auth/youtube.upload",
 ]
 
